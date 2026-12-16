@@ -37,8 +37,28 @@ jobs:
       - name: Run unit tests
         run: flutter test
 
+      - name: Ensure Gradle wrapper files exist
+        run: |
+          if [ ! -f android/gradlew ]; then
+            flutter create --platforms=android /tmp/flutter_scaffold
+            cp /tmp/flutter_scaffold/android/gradlew android/gradlew
+            cp /tmp/flutter_scaffold/android/gradlew.bat android/gradlew.bat
+            mkdir -p android/gradle/wrapper
+            cp /tmp/flutter_scaffold/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
+            chmod +x android/gradlew
+          fi
+
       - name: Build Android Release APK
-        run: flutter build apk --release
+        run: |
+          set -o pipefail
+          flutter build apk --release 2>&1 | tee build_apk.log
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-apk-log
+          path: build_apk.log
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
