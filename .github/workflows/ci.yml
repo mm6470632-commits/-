@@ -45,6 +45,7 @@ jobs:
             cp /tmp/flutter_scaffold/android/gradlew.bat android/gradlew.bat
             mkdir -p android/gradle/wrapper
             cp /tmp/flutter_scaffold/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
+            cp /tmp/flutter_scaffold/android/gradle/wrapper/gradle-wrapper.properties android/gradle/wrapper/gradle-wrapper.properties
             chmod +x android/gradlew
           fi
 
@@ -52,6 +53,13 @@ jobs:
         run: |
           set -o pipefail
           flutter build apk --release 2>&1 | tee build_apk.log
+
+      - name: Annotate build error on failure
+        if: failure()
+        run: |
+          tail -n 35 build_apk.log | while IFS= read -r line; do
+            echo "::error::$line"
+          done
 
       - name: Upload build log on failure
         if: failure()
