@@ -1,0 +1,117 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isOwner() {
+      return isSignedIn() && userDoc().role == 'owner';
+    }
+
+    function isActiveDistributor() {
+      return isSignedIn()
+        && userDoc().role == 'distributor'
+        && userDoc().isFrozen == false;
+    }
+
+    function hasPerm(permKey) {
+      return isOwner() || (isActiveDistributor() && userDoc().permissions[permKey] == true);
+    }
+
+    // Users collection: Owner manages all; distributor reads own profile only
+    match /users/{userId} {
+      allow read: if isOwner() || (isSignedIn() && request.auth.uid == userId);
+      allow create, update: if isOwner();
+      allow delete: if false; // Never hard delete users
+    }
+
+    // Card denominations (فئات الكروت): Owner defines; distributors read
+    match /denominations/{denomId} {
+      allow read: if isSignedIn();
+      allow create, update: if isOwner();
+      allow delete: if false;
+    }
+
+    // Inventory movements (صرف/إرجاع/تالف): Owner writes; distributor reads own
+    match /inventory_movements/{movId} {
+      allow read: if isOwner() || (isSignedIn() && resource.data.distributorId == request.auth.uid);
+      allow create: if isOwner() && request.resource.data.id == movId;
+      allow update, delete: if false; // Append-only ledger
+    }
+
+    // Groceries (البقالات): Owner sees all; distributor sees/creates/updates own if permitted
+    match /groceries/{groceryId} {
+      allow read: if isOwner() || (isSignedIn() && resource.data.distributorId == request.auth.uid);
+      allow create: if hasPerm('canAddGrocery')
+        && (isOwner() || request.resource.data.distributorId == request.auth.uid);
+      allow update: if isOwner()
+        || (hasPerm('canEdit') && resource.data.distributorId == request.auth.uid
+            && request.resource.data.distributorId == resource.data.distributorId);
+      allow delete: if false; // No hard delete
+    }
+
+    // Transactions (العمليات المالية: بيع / تحصيل / سحب / خصم / قيد عكسي)
+    match /transactions/{txId} {
+      allow read: if isOwner() || (isSignedIn() && resource.data.distributorId == request.auth.uid);
+      allow create: if request.resource.data.id == txId
+        && (
+          isOwner()
+          || (
+            isActiveDistributor()
+            && request.resource.data.distributorId == request.auth.uid
+            && (
+              (request.resource.data.type == 'sale' && hasPerm('canSell'))
+              || (request.resource.data.type == 'collection' && hasPerm('canCollect'))
+              || (request.resource.data.type == 'withdrawal' && hasPerm('canWithdraw'))
+              || (request.resource.data.type == 'discount' && hasPerm('canDiscount'))
+              || (request.resource.data.type == 'reversal' && hasPerm('canCancelInvoice'))
+            )
+          )
+        );
+      // Only allow marking a transaction as reversed (isReversed = true) when creating a reversal
+      allow update: if (
+          isOwner()
+          || (hasPerm('canCancelInvoice') && resource.data.distributorId == request.auth.uid)
+        )
+        && resource.data.isReversed == false
+        && request.resource.data.isReversed == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isReversed', 'reversalTxId', 'reversalReason']);
+      allow delete: if false; // Strictly no hard delete
+    }
+
+    // Daily closings (الإقفال اليومي)
+    match /daily_closings/{closingId} {
+      allow read: if isOwner() || (isSignedIn() && resource.data.distributorId == request.auth.uid);
+      allow create: if isOwner()
+        || (isActiveDistributor() && request.resource.data.distributorId == request.auth.uid);
+      allow update: if isOwner(); // Owner confirms & reconciles
+      allow delete: if false;
+    }
+
+    // Audit logs (سجل التدقيق): Append-only
+    match /audit_logs/{logId} {
+      allow read: if isOwner() || (isSignedIn() && resource.data.actorId == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.actorId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Message templates & failed message queue
+    match /message_templates/{tplId} {
+      allow read: if isSignedIn();
+      allow create, update: if isOwner();
+      allow delete: if false;
+    }
+
+    match /failed_messages/{msgId} {
+      allow read: if isOwner() || (isSignedIn() && resource.data.distributorId == request.auth.uid);
+      allow create, update: if isSignedIn();
+      allow delete: if isOwner();
+    }
+  }
+}
