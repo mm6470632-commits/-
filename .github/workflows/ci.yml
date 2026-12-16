@@ -37,16 +37,22 @@ jobs:
       - name: Run unit tests
         run: flutter test
 
-      - name: Ensure Gradle wrapper files exist
+      - name: Sync Gradle scaffold from Flutter SDK
         run: |
-          if [ ! -f android/gradlew ]; then
-            flutter create --platforms=android /tmp/flutter_scaffold
-            cp /tmp/flutter_scaffold/android/gradlew android/gradlew
-            cp /tmp/flutter_scaffold/android/gradlew.bat android/gradlew.bat
-            mkdir -p android/gradle/wrapper
-            cp /tmp/flutter_scaffold/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
-            cp /tmp/flutter_scaffold/android/gradle/wrapper/gradle-wrapper.properties android/gradle/wrapper/gradle-wrapper.properties
-            chmod +x android/gradlew
+          flutter create --platforms=android --org com.kurotak --project-name kurotak /tmp/flutter_scaffold
+          rm -f android/settings.gradle android/build.gradle android/app/build.gradle
+          cp -r /tmp/flutter_scaffold/android/gradlew* android/
+          cp -r /tmp/flutter_scaffold/android/gradle android/
+          cp /tmp/flutter_scaffold/android/gradle.properties android/gradle.properties
+          cp /tmp/flutter_scaffold/android/settings.gradle* android/
+          cp /tmp/flutter_scaffold/android/build.gradle* android/
+          cp /tmp/flutter_scaffold/android/app/build.gradle* android/app/
+          chmod +x android/gradlew
+          # Ensure minSdk 23 and applicationId com.kurotak.app
+          if [ -f android/app/build.gradle.kts ]; then
+            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
+            sed -i 's/applicationId = "com.kurotak.kurotak"/applicationId = "com.kurotak.app"/' android/app/build.gradle.kts
+            sed -i 's/namespace = "com.kurotak.kurotak"/namespace = "com.kurotak.app"/' android/app/build.gradle.kts
           fi
 
       - name: Build Android Release APK
@@ -57,7 +63,10 @@ jobs:
       - name: Annotate build error on failure
         if: failure()
         run: |
-          tail -n 35 build_apk.log | while IFS= read -r line; do
+          grep -A 15 "What went wrong" build_apk.log | while IFS= read -r line; do
+            echo "::error::$line"
+          done
+          tail -n 25 build_apk.log | while IFS= read -r line; do
             echo "::error::$line"
           done
 
