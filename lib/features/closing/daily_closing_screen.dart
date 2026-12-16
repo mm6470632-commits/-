@@ -200,10 +200,12 @@ class DailyClosingScreen extends StatelessWidget {
               );
               if (ctx.mounted) {
                 Navigator.pop(ctx);
-                await SuccessCheckmarkDialog.show(
-                  context,
-                  'تم إرسال الإقفال للمالك',
-                );
+                if (context.mounted) {
+                  await SuccessCheckmarkDialog.show(
+                    context,
+                    'تم إرسال الإقفال للمالك',
+                  );
+                }
               }
             },
             child: const Text('إرسال'),
@@ -275,7 +277,9 @@ class DailyClosingScreen extends StatelessWidget {
               }
               if (ctx.mounted) {
                 Navigator.pop(ctx);
-                await SuccessCheckmarkDialog.show(context, 'تم تأكيد الإقفال');
+                if (context.mounted) {
+                  await SuccessCheckmarkDialog.show(context, 'تم تأكيد الإقفال');
+                }
               }
             },
             child: const Text('تأكيد'),

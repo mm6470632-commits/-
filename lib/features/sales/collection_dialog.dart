@@ -162,10 +162,12 @@ class CollectionDialog {
                 }
                 if (ctx.mounted) {
                   Navigator.pop(ctx);
-                  await SuccessCheckmarkDialog.show(
-                    context,
-                    'تم تسجيل ${type.labelAr} بنجاح',
-                  );
+                  if (context.mounted) {
+                    await SuccessCheckmarkDialog.show(
+                      context,
+                      'تم تسجيل ${type.labelAr} بنجاح',
+                    );
+                  }
                 }
               },
               child: const Text('حفظ'),
