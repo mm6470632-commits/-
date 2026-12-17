@@ -73,6 +73,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
       _error = null;
     });
     try {
+      await _ensureAnonymousAuth();
       final enteredDigest = sha256.convert(utf8.encode(code)).toString();
       if (enteredDigest == _adminCodeSha256 &&
           widget.onAdminCodeEntered != null) {
