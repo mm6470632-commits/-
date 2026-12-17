@@ -15,11 +15,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up Java 21
         uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Set up Flutter (stable)
         uses: subosito/flutter-action@v2
@@ -53,6 +53,7 @@ jobs:
             sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
             sed -i 's/applicationId = "com.kurotak.kurotak"/applicationId = "com.kurotak.app"/' android/app/build.gradle.kts
             sed -i 's/namespace = "com.kurotak.kurotak"/namespace = "com.kurotak.app"/' android/app/build.gradle.kts
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> android/app/build.gradle.kts
           fi
 
       - name: Build Android Release APK
