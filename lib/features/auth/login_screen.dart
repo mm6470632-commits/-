@@ -5,11 +5,13 @@ import 'auth_repository.dart';
 class LoginScreen extends StatefulWidget {
   final AuthRepository authRepository;
   final bool firebaseReady;
+  final String deviceId;
 
   const LoginScreen({
     super.key,
     required this.authRepository,
     required this.firebaseReady,
+    this.deviceId = '',
   });
 
   @override
@@ -48,11 +50,13 @@ class _LoginScreenState extends State<LoginScreen> {
           phone: _phoneCtrl.text,
           email: _emailCtrl.text,
           password: _passwordCtrl.text,
+          deviceId: widget.deviceId,
         );
       } else {
         await widget.authRepository.signIn(
           _emailCtrl.text,
           _passwordCtrl.text,
+          deviceId: widget.deviceId,
         );
       }
     } catch (e) {
