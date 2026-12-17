@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kurotak/core/models/app_user.dart';
 import 'package:kurotak/core/models/user_role.dart';
+import 'package:kurotak/features/licensing/activation_screen.dart';
 import 'package:kurotak/features/licensing/admin_license_generator_screen.dart';
 import 'package:kurotak/features/licensing/license_service.dart';
 
@@ -115,6 +116,23 @@ void main() {
       );
       expect(find.text('غير مصرح'), findsOneWidget);
       expect(find.text('توليد كود التفعيل'), findsNothing);
+    });
+
+    testWidgets('ActivationScreen hides Admin login button completely',
+        (tester) async {
+      final repo = InMemoryLicenseRepository();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ActivationScreen(
+            deviceId: 'KRT-TEST-1234',
+            licenseRepo: repo,
+            onActivated: () {},
+          ),
+        ),
+      );
+      expect(find.textContaining('Asus'), findsNothing);
+      expect(find.text('تفعيل الجهاز'), findsOneWidget);
+      expect(find.text('واتساب لي'), findsOneWidget);
     });
   });
 }

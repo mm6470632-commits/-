@@ -90,7 +90,6 @@ class _KurotakAppState extends State<KurotakApp> {
   bool _autoSmsEnabled = true;
   bool _useWhatsAppApi = false;
   bool _deviceActivated = false;
-  bool _showAdminLogin = false;
 
   @override
   void initState() {
@@ -195,13 +194,16 @@ class _KurotakAppState extends State<KurotakApp> {
             );
           }
 
-          // Require device activation before Owner/Distributor access (unless Asus login requested).
-          if (!_deviceActivated && !_showAdminLogin) {
+          // Require device activation before Owner/Distributor access.
+          // Entering the hidden admin code inside ActivationScreen signs in as Asus directly.
+          if (!_deviceActivated) {
             return ActivationScreen(
               deviceId: widget.deviceId,
               licenseRepo: _licenseRepo,
               onActivated: () => setState(() => _deviceActivated = true),
-              onAdminLoginTap: () => setState(() => _showAdminLogin = true),
+              onAdminCodeEntered: () async {
+                await _authRepo.signInAsAdminDirect();
+              },
             );
           }
 

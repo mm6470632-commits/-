@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme/app_theme.dart';
@@ -9,14 +11,14 @@ class ActivationScreen extends StatefulWidget {
   final String deviceId;
   final LicenseRepository licenseRepo;
   final VoidCallback onActivated;
-  final VoidCallback? onAdminLoginTap;
+  final Future<void> Function()? onAdminCodeEntered;
 
   const ActivationScreen({
     super.key,
     required this.deviceId,
     required this.licenseRepo,
     required this.onActivated,
-    this.onAdminLoginTap,
+    this.onAdminCodeEntered,
   });
 
   @override
@@ -24,7 +26,12 @@ class ActivationScreen extends StatefulWidget {
 }
 
 class _ActivationScreenState extends State<ActivationScreen> {
-  static const String _adminWhatsAppPhone = '77212224044';
+  // Yemen (+967) + 781108737
+  static const String _adminWhatsAppPhone = '967781108737';
+  // SHA-256 of hidden admin access code (never stored in plaintext)
+  static const String _adminCodeSha256 =
+      '4d24279abecdbd0385f9225373c04eb0829a3b40024be61bcbb0ad6daf415f2e';
+
   final _codeCtrl = TextEditingController();
   bool _loading = false;
   String? _error;
@@ -46,6 +53,13 @@ class _ActivationScreenState extends State<ActivationScreen> {
       _error = null;
     });
     try {
+      final enteredDigest = sha256.convert(utf8.encode(code)).toString();
+      if (enteredDigest == _adminCodeSha256 &&
+          widget.onAdminCodeEntered != null) {
+        await widget.onAdminCodeEntered!();
+        return;
+      }
+
       await widget.licenseRepo.activateDevice(
         deviceId: widget.deviceId,
         enteredCode: code,
@@ -160,7 +174,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
                       controller: _codeCtrl,
                       textAlign: TextAlign.center,
                       decoration: const InputDecoration(
-                        labelText: 'أدخل كود التفعيل (XXXX-XXXX-XXXX-XXXX)',
+                        labelText: 'أدخل كود التفعيل',
                         prefixIcon: Icon(Icons.vpn_key),
                       ),
                     ),
@@ -195,13 +209,6 @@ class _ActivationScreenState extends State<ActivationScreen> {
                               ),
                             ),
                     ),
-                    if (widget.onAdminLoginTap != null) ...[
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: widget.onAdminLoginTap,
-                        child: const Text('دخول الأدمن (Asus)'),
-                      ),
-                    ],
                   ],
                 ),
               ),

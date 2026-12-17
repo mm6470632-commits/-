@@ -57,10 +57,11 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Users collection: Owner manages all; distributor reads own profile only
+    // Users collection: signed-in lookup for distributor login; Owner manages distributors; self-create for owner/admin setup
     match /users/{userId} {
-      allow read: if isOwner() || (isSignedIn() && request.auth.uid == userId);
-      allow create, update: if isOwner();
+      allow read: if isSignedIn();
+      allow create: if isOwner() || (isSignedIn() && request.auth.uid == userId);
+      allow update: if isOwner() || (isSignedIn() && request.auth.uid == userId);
       allow delete: if false; // Never hard delete users
     }
 

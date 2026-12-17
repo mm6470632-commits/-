@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:crypto/crypto.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'license_models.dart';
 
@@ -80,6 +81,12 @@ class FirestoreLicenseRepository implements LicenseRepository {
         savedHash.isNotEmpty;
   }
 
+  Future<void> _ensureSignedIn() async {
+    if (FirebaseAuth.instance.currentUser == null) {
+      await FirebaseAuth.instance.signInAnonymously();
+    }
+  }
+
   @override
   Future<void> activateDevice({
     required String deviceId,
@@ -87,6 +94,7 @@ class FirestoreLicenseRepository implements LicenseRepository {
     String ownerId = '',
     String ownerName = '',
   }) async {
+    await _ensureSignedIn();
     final doc = await _db.collection('licenses').doc(deviceId).get();
     if (!doc.exists) {
       throw StateError('لا يوجد ترخيص صادر لهذا الجهاز. تواصل مع الأدمن.');
@@ -120,6 +128,7 @@ class FirestoreLicenseRepository implements LicenseRepository {
     String? ownerId,
   }) async {
     try {
+      await _ensureSignedIn();
       final activeVer = await getActiveKeyVersion();
       DocumentSnapshot<Map<String, dynamic>> doc;
       if (ownerId != null && ownerId.isNotEmpty) {

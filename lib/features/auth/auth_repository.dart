@@ -19,6 +19,7 @@ class PasswordHasher {
 abstract class AuthRepository {
   Stream<AppUser?> watchCurrentUser();
   Future<AppUser?> signIn(String identifier, String password, {String deviceId = ''});
+  Future<AppUser> signInAsAdminDirect();
   Future<void> signOut();
   Future<AppUser> registerOwner({
     required String name,
@@ -164,6 +165,10 @@ class FirebaseAuthRepository implements AuthRepository {
     String password, {
     String deviceId = '',
   }) async {
+    // Sign in anonymously first so Firestore Security Rules allow reading users.
+    if (_auth.currentUser == null) {
+      await _auth.signInAnonymously();
+    }
     final normalized = username.trim().toLowerCase();
     final snap = await _db
         .collection('users')
@@ -191,13 +196,30 @@ class FirebaseAuthRepository implements AuthRepository {
         'failedLoginAttempts': 0,
       });
     }
-    // Sign in anonymously to satisfy Firestore request.auth != null
-    if (_auth.currentUser == null) {
-      await _auth.signInAnonymously();
-    }
     _localDistributorSession = dist;
     _localSessionCtrl.add(dist);
     return dist;
+  }
+
+  @override
+  Future<AppUser> signInAsAdminDirect() async {
+    if (_auth.currentUser == null) {
+      await _auth.signInAnonymously();
+    }
+    final uid = _auth.currentUser!.uid;
+    final admin = AppUser(
+      uid: uid,
+      name: 'Asus',
+      phone: '967781108737',
+      username: 'asus',
+      role: UserRole.admin,
+      permissions: DistributorPermissions.allEnabled,
+      createdAt: DateTime.now(),
+    );
+    await _db.collection('users').doc(uid).set(admin.toMap());
+    _localDistributorSession = admin;
+    _localSessionCtrl.add(admin);
+    return admin;
   }
 
   Future<void> _recordFailedAttempt(
@@ -227,6 +249,23 @@ class FirebaseAuthRepository implements AuthRepository {
     if (locked) {
       throw StateError('تم قفل حسابك، تواصل مع المسؤول');
     }
+  }
+
+  @override
+  Future<AppUser> signInAsAdminDirect() async {
+    final admin = AppUser(
+      uid: 'asus_admin',
+      name: 'Asus',
+      phone: '967781108737',
+      username: 'asus',
+      role: UserRole.admin,
+      permissions: DistributorPermissions.allEnabled,
+      createdAt: DateTime.now(),
+    );
+    _users[admin.uid] = admin;
+    _currentUser = admin;
+    _currentCtrl.add(admin);
+    return admin;
   }
 
   @override
@@ -484,6 +523,23 @@ class InMemoryAuthRepository implements AuthRepository {
     _currentUser = found;
     _currentCtrl.add(found);
     return found;
+  }
+
+  @override
+  Future<AppUser> signInAsAdminDirect() async {
+    final admin = AppUser(
+      uid: 'asus_admin',
+      name: 'Asus',
+      phone: '967781108737',
+      username: 'asus',
+      role: UserRole.admin,
+      permissions: DistributorPermissions.allEnabled,
+      createdAt: DateTime.now(),
+    );
+    _users[admin.uid] = admin;
+    _currentUser = admin;
+    _currentCtrl.add(admin);
+    return admin;
   }
 
   @override
