@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme/app_theme.dart';
@@ -45,6 +46,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
 
   Future<void> _ensureAnonymousAuth() async {
     try {
+      if (Firebase.apps.isEmpty) return;
       final auth = FirebaseAuth.instance;
       if (auth.currentUser == null) {
         await auth.signInAnonymously();

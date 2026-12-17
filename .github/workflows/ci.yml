@@ -48,7 +48,7 @@ jobs:
         if: failure()
         run: |
           if [ -f test_run.log ]; then
-            grep -A 4 "\[E\]" test_run.log | head -n 30 | while IFS= read -r line; do
+            grep -A 10 "EXCEPTION CAUGHT" test_run.log | head -n 30 | while IFS= read -r line; do
               echo "::error::$line"
             done
           fi
