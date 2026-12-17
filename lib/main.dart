@@ -165,6 +165,35 @@ class _KurotakAppState extends State<KurotakApp> {
       home: StreamBuilder<AppUser?>(
         stream: _authRepo.watchCurrentUser(),
         builder: (context, snap) {
+          if (snap.hasError) {
+            debugPrint('[SESSION_LOG] Auth stream error: ${snap.error}');
+            return Scaffold(
+              body: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.error_outline,
+                          size: 56, color: AppTheme.debitRed),
+                      const SizedBox(height: 12),
+                      Text(
+                        'تعذر قراءة بيانات الحساب:\n${snap.error}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: AppTheme.debitRed),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton(
+                        onPressed: () => _authRepo.signOut(),
+                        child: const Text('العودة لتسجيل الدخول'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }
+
           final user = snap.data;
 
           // Admin (Asus) can always enter on any device to issue/manage licenses.
@@ -228,7 +257,10 @@ class _KurotakAppState extends State<KurotakApp> {
           // and failure offers clean password fallback without looping.
           return BiometricGate(
             enabled: _biometricEnabled,
-            onFallbackToPassword: () => _authRepo.signOut(),
+            onFallbackToPassword: () {
+              debugPrint('[SESSION_LOG] Biometric fallback -> signing out to password login');
+              _authRepo.signOut();
+            },
             child: _MainShell(
               user: user,
               deviceId: widget.deviceId,

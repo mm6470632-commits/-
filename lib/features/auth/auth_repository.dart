@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/models/app_user.dart';
 import '../../core/models/distributor_permissions.dart';
@@ -59,32 +60,49 @@ class FirebaseAuthRepository implements AuthRepository {
 
   @override
   Stream<AppUser?> watchCurrentUser() {
-    if (_localDistributorSession != null) {
-      return _db
-          .collection('users')
-          .doc(_localDistributorSession!.uid)
-          .snapshots()
-          .map((snap) {
-        final data = snap.data();
-        if (data == null) return null;
-        return AppUser.fromMap(data);
-      });
-    }
     return _auth.authStateChanges().asyncExpand((firebaseUser) {
       if (_localDistributorSession != null) {
-        return Stream.value(_localDistributorSession);
+        debugPrint('[AUTH_LOG] Using local session: ${_localDistributorSession!.uid}');
+        return _db
+            .collection('users')
+            .doc(_localDistributorSession!.uid)
+            .snapshots()
+            .map((snap) {
+          final data = snap.data();
+          if (data == null) {
+            debugPrint('[AUTH_LOG] Local session user doc missing, keeping cached');
+            return _localDistributorSession;
+          }
+          return AppUser.fromMap(data);
+        }).handleError((Object e) {
+          debugPrint('[AUTH_LOG] Firestore stream error for local session: $e');
+        });
       }
       if (firebaseUser == null) {
+        debugPrint('[AUTH_LOG] authStateChanges -> null (signed out)');
         return Stream.value(null);
       }
+      if (firebaseUser.isAnonymous) {
+        debugPrint('[AUTH_LOG] Anonymous FirebaseAuth user (${firebaseUser.uid})');
+        return Stream.value(null);
+      }
+      debugPrint('[AUTH_LOG] authStateChanges -> uid=${firebaseUser.uid}');
       return _db
           .collection('users')
           .doc(firebaseUser.uid)
           .snapshots()
           .map((snap) {
         final data = snap.data();
-        if (data == null) return null;
-        return AppUser.fromMap(data);
+        if (data == null) {
+          debugPrint('[AUTH_LOG] users/${firebaseUser.uid} doc does not exist yet');
+          return null;
+        }
+        final user = AppUser.fromMap(data);
+        debugPrint('[AUTH_LOG] Loaded user ${user.name} role=${user.role.key}');
+        return user;
+      }).handleError((Object e) {
+        debugPrint('[AUTH_LOG] Firestore permission/read error on users/${firebaseUser.uid}: $e');
+        throw e;
       });
     });
   }

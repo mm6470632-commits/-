@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'license_models.dart';
 
@@ -130,27 +131,38 @@ class FirestoreLicenseRepository implements LicenseRepository {
     try {
       await _ensureSignedIn();
       final activeVer = await getActiveKeyVersion();
-      DocumentSnapshot<Map<String, dynamic>> doc;
+      DocumentSnapshot<Map<String, dynamic>>? doc;
       if (ownerId != null && ownerId.isNotEmpty) {
         final q = await _db
             .collection('licenses')
             .where('ownerId', isEqualTo: ownerId)
             .limit(1)
             .get();
-        if (q.docs.isEmpty) return false;
-        doc = q.docs.first;
-      } else {
-        doc = await _db.collection('licenses').doc(deviceId).get();
+        if (q.docs.isNotEmpty) {
+          doc = q.docs.first;
+        }
       }
-      if (!doc.exists) return false;
+      // Fallback to deviceId doc so newly-bound owners don't race with bindLicenseToOwner
+      if (doc == null || !doc.exists) {
+        final byDevice = await _db.collection('licenses').doc(deviceId).get();
+        if (byDevice.exists) {
+          doc = byDevice;
+        }
+      }
+      if (doc == null || !doc.exists) {
+        debugPrint('[LICENSE_LOG] No license doc for device=$deviceId owner=$ownerId');
+        return false;
+      }
       final rec = LicenseRecord.fromMap(doc.data()!);
       if (rec.isRevoked || rec.keyVersion != activeVer) {
+        debugPrint('[LICENSE_LOG] License invalid: revoked=${rec.isRevoked}, ver=${rec.keyVersion} vs active=$activeVer');
         await _prefs.remove(_prefCodeHash);
         return false;
       }
+      debugPrint('[LICENSE_LOG] License verified active for device=${rec.deviceId}');
       return true;
-    } catch (_) {
-      // Offline fallback: trust local activation
+    } catch (e) {
+      debugPrint('[LICENSE_LOG] Online verify error (falling back to local): $e');
       return isDeviceLocallyActivated(deviceId);
     }
   }
@@ -300,9 +312,8 @@ class InMemoryLicenseRepository implements LicenseRepository {
     if (ownerId != null && ownerId.isNotEmpty) {
       final matches = _licenses.values.where((l) => l.ownerId == ownerId);
       if (matches.isNotEmpty) rec = matches.first;
-    } else {
-      rec = _licenses[deviceId];
     }
+    rec ??= _licenses[deviceId];
     if (rec == null) return false;
     if (rec.isRevoked || rec.keyVersion != _activeKeyVersion) {
       _localActivated.remove(deviceId);
