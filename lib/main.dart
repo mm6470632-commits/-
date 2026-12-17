@@ -759,7 +759,7 @@ class _NetworkSwitcherBar extends StatelessWidget {
                         ),
                         iconEnabledColor: Colors.white,
                         items: networks
-                            .map((n) => DropdownMenuItem(
+                            .map((n) => DropdownMenuItem<String>(
                                   value: n.id,
                                   child: Text(n.name),
                                 ))
