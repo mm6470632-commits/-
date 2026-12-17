@@ -77,6 +77,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
       if (enteredDigest == _adminCodeSha256 &&
           widget.onAdminCodeEntered != null) {
         await widget.onAdminCodeEntered!();
+        if (mounted) setState(() => _loading = false);
         return;
       }
 
@@ -85,6 +86,7 @@ class _ActivationScreenState extends State<ActivationScreen> {
         enteredCode: code,
       );
       if (mounted) {
+        setState(() => _loading = false);
         await SuccessCheckmarkDialog.show(context, 'تم تفعيل الجهاز بنجاح');
         widget.onActivated();
       }
