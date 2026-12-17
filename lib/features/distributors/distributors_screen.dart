@@ -23,6 +23,22 @@ class DistributorsScreen extends StatelessWidget {
       body: StreamBuilder<List<AppUser>>(
         stream: authRepository.watchDistributors(),
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text(
+                  'تعذر تحميل الموزعين: ${snapshot.error}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppTheme.debitRed),
+                ),
+              ),
+            );
+          }
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
           final distributors = snapshot.data ?? [];
           if (distributors.isEmpty) {
             return const Center(

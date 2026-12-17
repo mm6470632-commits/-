@@ -59,7 +59,9 @@ class AppUser {
       defaultGroceryCeiling:
           (map['defaultGroceryCeiling'] as num?)?.toDouble() ?? 0,
       permissions: DistributorPermissions.fromMap(
-        map['permissions'] as Map<String, dynamic>?,
+        map['permissions'] is Map
+            ? Map<String, dynamic>.from(map['permissions'] as Map)
+            : null,
       ),
       createdAt: DateTime.tryParse(map['createdAt'] as String? ?? '') ??
           DateTime.now(),
