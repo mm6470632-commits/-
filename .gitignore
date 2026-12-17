@@ -22,8 +22,7 @@ android/app/release/
 *.jks
 *.keystore
 
-# Firebase secrets (user adds their own)
-android/app/google-services.json
+# Firebase local options
 lib/firebase_options.dart
 
 # Reference images

@@ -53,12 +53,15 @@ jobs:
           cp /tmp/flutter_scaffold/android/build.gradle* android/
           cp /tmp/flutter_scaffold/android/app/build.gradle* android/app/
           chmod +x android/gradlew
-          # Ensure minSdk 23 and applicationId com.kurotak.app
+          # Ensure minSdk 23, applicationId com.kurotak.app, lint config, and google-services plugin
+          if [ -f android/settings.gradle.kts ]; then
+            sed -i 's/id("org.jetbrains.kotlin.android")/id("com.google.gms.google-services") version "4.4.2" apply false\n    id("org.jetbrains.kotlin.android")/' android/settings.gradle.kts
+          fi
           if [ -f android/app/build.gradle.kts ]; then
             sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
             sed -i 's/applicationId = "com.kurotak.kurotak"/applicationId = "com.kurotak.app"/' android/app/build.gradle.kts
             sed -i 's/namespace = "com.kurotak.kurotak"/namespace = "com.kurotak.app"/' android/app/build.gradle.kts
-            printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\n' >> android/app/build.gradle.kts
+            printf '\nandroid {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }\n}\nif (file("google-services.json").exists()) {\n    apply(plugin = "com.google.gms.google-services")\n}\n' >> android/app/build.gradle.kts
           fi
 
       - name: Build Android Release APK

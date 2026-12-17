@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "48814439394",
+    "project_id": "krotak-a7620",
+    "storage_bucket": "krotak-a7620.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:48814439394:android:8981cd300802d058bd17bb",
+        "android_client_info": {
+          "package_name": "com.kurotak.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDDG9ddtVeIy6xFOq5t6kew3fmdgINEVp4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
