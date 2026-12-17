@@ -18,7 +18,7 @@ class LicenseCrypto {
     return '${hex.substring(0, 4)}-${hex.substring(4, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}';
   }
 
-  static String hashCode(String code) {
+  static String computeCodeHash(String code) {
     final normalized = code.trim().toUpperCase();
     return sha256.convert(utf8.encode(normalized)).toString();
   }
@@ -99,7 +99,7 @@ class FirestoreLicenseRepository implements LicenseRepository {
     if (record.keyVersion != activeVer) {
       throw StateError('كود التفعيل قديم وتم إبطاله بعد تغيير المفتاح السري.');
     }
-    final enteredHash = LicenseCrypto.hashCode(enteredCode);
+    final enteredHash = LicenseCrypto.computeCodeHash(enteredCode);
     if (enteredHash != record.codeHash) {
       throw StateError('كود التفعيل غير صحيح أو خاص بجهاز آخر.');
     }
@@ -198,7 +198,7 @@ class FirestoreLicenseRepository implements LicenseRepository {
     );
     final rec = LicenseRecord(
       deviceId: targetDeviceId.trim(),
-      codeHash: LicenseCrypto.hashCode(code),
+      codeHash: LicenseCrypto.computeCodeHash(code),
       keyVersion: ver,
       activatedAt: DateTime.now(),
     );
@@ -268,7 +268,7 @@ class InMemoryLicenseRepository implements LicenseRepository {
     if (rec.keyVersion != _activeKeyVersion) {
       throw StateError('كود التفعيل قديم وتم إبطاله');
     }
-    final hash = LicenseCrypto.hashCode(enteredCode);
+    final hash = LicenseCrypto.computeCodeHash(enteredCode);
     if (hash != rec.codeHash) {
       throw StateError('كود التفعيل غير صحيح');
     }
@@ -336,7 +336,7 @@ class InMemoryLicenseRepository implements LicenseRepository {
     );
     _licenses[targetDeviceId] = LicenseRecord(
       deviceId: targetDeviceId,
-      codeHash: LicenseCrypto.hashCode(code),
+      codeHash: LicenseCrypto.computeCodeHash(code),
       keyVersion: _activeKeyVersion,
       activatedAt: DateTime.now(),
     );
