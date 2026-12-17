@@ -40,7 +40,18 @@ jobs:
         run: flutter analyze --no-fatal-warnings --no-fatal-infos
 
       - name: Run unit tests
-        run: flutter test
+        run: |
+          set -o pipefail
+          flutter test -r expanded 2>&1 | tee test_run.log
+
+      - name: Annotate test error on failure
+        if: failure()
+        run: |
+          if [ -f test_run.log ]; then
+            grep -E "\[E\]|Expected:|Actual:" test_run.log | head -n 30 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
 
       - name: Sync Gradle scaffold from Flutter SDK
         run: |

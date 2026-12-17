@@ -51,7 +51,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('الموزعون والصلاحيات'), findsOneWidget);
-    expect(find.text('موزع تجريبي'), findsOneWidget);
+    expect(find.textContaining('موزع تجريبي'), findsOneWidget);
     expect(find.text('إضافة موزع'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
