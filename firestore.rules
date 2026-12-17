@@ -10,8 +10,12 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
+    function isAdmin() {
+      return isSignedIn() && userDoc().role == 'admin';
+    }
+
     function isOwner() {
-      return isSignedIn() && userDoc().role == 'owner';
+      return isSignedIn() && (userDoc().role == 'owner' || userDoc().role == 'admin');
     }
 
     function isActiveDistributor() {
@@ -22,6 +26,35 @@ service cloud.firestore {
 
     function hasPerm(permKey) {
       return isOwner() || (isActiveDistributor() && userDoc().permissions[permKey] == true);
+    }
+
+    // Admin-only encrypted secrets & license registry
+    match /admin_secrets/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /license_config/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /licenses/{deviceId} {
+      allow read: if isSignedIn();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || isSignedIn();
+    }
+
+    match /admin_alerts/{alertId} {
+      allow read, update: if isAdmin();
+      allow create: if isSignedIn();
+      allow delete: if false;
+    }
+
+    // Networks/Branches per Owner
+    match /networks/{networkId} {
+      allow read: if isSignedIn();
+      allow create, update: if isOwner();
+      allow delete: if false;
     }
 
     // Users collection: Owner manages all; distributor reads own profile only
