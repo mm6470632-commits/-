@@ -60,51 +60,84 @@ class FirebaseAuthRepository implements AuthRepository {
 
   @override
   Stream<AppUser?> watchCurrentUser() {
-    return _auth.authStateChanges().asyncExpand((firebaseUser) {
-      if (_localDistributorSession != null) {
-        debugPrint('[AUTH_LOG] Using local session: ${_localDistributorSession!.uid}');
-        return _db
-            .collection('users')
-            .doc(_localDistributorSession!.uid)
-            .snapshots()
-            .map((snap) {
+    late final StreamController<AppUser?> out;
+    StreamSubscription<User?>? authSub;
+    StreamSubscription<AppUser?>? localSub;
+    StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? docSub;
+
+    void listenUserDoc(String uid, {AppUser? fallback}) {
+      docSub?.cancel();
+      docSub = _db.collection('users').doc(uid).snapshots().listen(
+        (snap) {
           final data = snap.data();
           if (data == null) {
-            debugPrint('[AUTH_LOG] Local session user doc missing, keeping cached');
-            return _localDistributorSession;
+            debugPrint('[AUTH_LOG] users/$uid doc missing');
+            out.add(fallback);
+          } else {
+            final user = AppUser.fromMap(data);
+            debugPrint('[AUTH_LOG] Loaded user ${user.name} role=${user.role.key}');
+            out.add(user);
           }
-          return AppUser.fromMap(data);
-        }).handleError((Object e) {
-          debugPrint('[AUTH_LOG] Firestore stream error for local session: $e');
-        });
-      }
-      if (firebaseUser == null) {
-        debugPrint('[AUTH_LOG] authStateChanges -> null (signed out)');
-        return Stream.value(null);
-      }
-      if (firebaseUser.isAnonymous) {
-        debugPrint('[AUTH_LOG] Anonymous FirebaseAuth user (${firebaseUser.uid})');
-        return Stream.value(null);
-      }
-      debugPrint('[AUTH_LOG] authStateChanges -> uid=${firebaseUser.uid}');
-      return _db
-          .collection('users')
-          .doc(firebaseUser.uid)
-          .snapshots()
-          .map((snap) {
-        final data = snap.data();
-        if (data == null) {
-          debugPrint('[AUTH_LOG] users/${firebaseUser.uid} doc does not exist yet');
-          return null;
+        },
+        onError: (Object e) {
+          debugPrint('[AUTH_LOG] Firestore read error on users/$uid: $e');
+          if (fallback != null) {
+            out.add(fallback);
+          } else {
+            out.addError(e);
+          }
+        },
+      );
+    }
+
+    out = StreamController<AppUser?>(
+      onListen: () {
+        if (_localDistributorSession != null) {
+          out.add(_localDistributorSession);
+          listenUserDoc(
+            _localDistributorSession!.uid,
+            fallback: _localDistributorSession,
+          );
         }
-        final user = AppUser.fromMap(data);
-        debugPrint('[AUTH_LOG] Loaded user ${user.name} role=${user.role.key}');
-        return user;
-      }).handleError((Object e) {
-        debugPrint('[AUTH_LOG] Firestore permission/read error on users/${firebaseUser.uid}: $e');
-        throw e;
-      });
-    });
+
+        localSub = _localSessionCtrl.stream.listen((localUser) {
+          if (localUser != null) {
+            debugPrint('[AUTH_LOG] Local session activated: ${localUser.name} (${localUser.role.key})');
+            out.add(localUser);
+            listenUserDoc(localUser.uid, fallback: localUser);
+          } else {
+            docSub?.cancel();
+            out.add(null);
+          }
+        });
+
+        authSub = _auth.authStateChanges().listen((firebaseUser) {
+          if (_localDistributorSession != null) {
+            return;
+          }
+          if (firebaseUser == null) {
+            docSub?.cancel();
+            debugPrint('[AUTH_LOG] authStateChanges -> null (signed out)');
+            out.add(null);
+            return;
+          }
+          if (firebaseUser.isAnonymous) {
+            docSub?.cancel();
+            debugPrint('[AUTH_LOG] Anonymous FirebaseAuth user (${firebaseUser.uid})');
+            out.add(null);
+            return;
+          }
+          debugPrint('[AUTH_LOG] authStateChanges -> uid=${firebaseUser.uid}');
+          listenUserDoc(firebaseUser.uid);
+        });
+      },
+      onCancel: () async {
+        await authSub?.cancel();
+        await localSub?.cancel();
+        await docSub?.cancel();
+      },
+    );
+    return out.stream;
   }
 
   @override
