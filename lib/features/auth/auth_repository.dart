@@ -252,23 +252,6 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AppUser> signInAsAdminDirect() async {
-    final admin = AppUser(
-      uid: 'asus_admin',
-      name: 'Asus',
-      phone: '967781108737',
-      username: 'asus',
-      role: UserRole.admin,
-      permissions: DistributorPermissions.allEnabled,
-      createdAt: DateTime.now(),
-    );
-    _users[admin.uid] = admin;
-    _currentUser = admin;
-    _currentCtrl.add(admin);
-    return admin;
-  }
-
-  @override
   Future<void> signOut() async {
     _localDistributorSession = null;
     _localSessionCtrl.add(null);
