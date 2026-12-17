@@ -156,8 +156,9 @@ void main() {
       );
 
       await tester.enterText(find.byType(TextField), code);
+      await tester.ensureVisible(find.text('تفعيل الجهاز'));
       await tester.tap(find.text('تفعيل الجهاز'));
-      await tester.pumpAndSettle();
+      await tester.pumpAndSettle(const Duration(milliseconds: 1300));
 
       expect(activated, isTrue);
     });
@@ -184,6 +185,7 @@ void main() {
         55, 55, 50, 49, 50, 50, 50, 52, 48, 52, 52,
       ]);
       await tester.enterText(find.byType(TextField), adminCode);
+      await tester.ensureVisible(find.text('تفعيل الجهاز'));
       await tester.tap(find.text('تفعيل الجهاز'));
       await tester.pumpAndSettle();
 
