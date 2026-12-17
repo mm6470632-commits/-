@@ -134,5 +134,60 @@ void main() {
       expect(find.text('تفعيل الجهاز'), findsOneWidget);
       expect(find.text('واتساب لي'), findsOneWidget);
     });
+
+    testWidgets('ActivationScreen activates normal device code cleanly',
+        (tester) async {
+      final repo = InMemoryLicenseRepository();
+      await repo.saveAdminSecret(adminUid: 'asus_uid', newSecret: 'sample-key');
+      final code = await repo.issueActivationCode(
+        adminUid: 'asus_uid',
+        targetDeviceId: 'KRT-TEST-1234',
+      );
+      bool activated = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ActivationScreen(
+            deviceId: 'KRT-TEST-1234',
+            licenseRepo: repo,
+            onActivated: () => activated = true,
+          ),
+        ),
+      );
+
+      await tester.enterText(find.byType(TextField), code);
+      await tester.tap(find.text('تفعيل الجهاز'));
+      await tester.pumpAndSettle();
+
+      expect(activated, isTrue);
+    });
+
+    testWidgets('ActivationScreen triggers Admin entry on hidden admin code',
+        (tester) async {
+      final repo = InMemoryLicenseRepository();
+      bool adminEntered = false;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ActivationScreen(
+            deviceId: 'KRT-TEST-1234',
+            licenseRepo: repo,
+            onActivated: () {},
+            onAdminCodeEntered: () async {
+              adminEntered = true;
+            },
+          ),
+        ),
+      );
+
+      final adminCode = String.fromCharCodes([
+        55, 55, 50, 49, 50, 50, 50, 52, 48, 52, 52,
+      ]);
+      await tester.enterText(find.byType(TextField), adminCode);
+      await tester.tap(find.text('تفعيل الجهاز'));
+      await tester.pumpAndSettle();
+
+      expect(adminEntered, isTrue);
+    });
   });
 }

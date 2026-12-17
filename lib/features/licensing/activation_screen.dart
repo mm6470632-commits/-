@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/theme/app_theme.dart';
@@ -35,6 +36,23 @@ class _ActivationScreenState extends State<ActivationScreen> {
   final _codeCtrl = TextEditingController();
   bool _loading = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _ensureAnonymousAuth();
+  }
+
+  Future<void> _ensureAnonymousAuth() async {
+    try {
+      final auth = FirebaseAuth.instance;
+      if (auth.currentUser == null) {
+        await auth.signInAnonymously();
+      }
+    } catch (_) {
+      // Ignored when offline or in unit tests without Firebase
+    }
+  }
 
   @override
   void dispose() {

@@ -57,11 +57,10 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Users collection: signed-in lookup for distributor login; Owner manages distributors; self-create for owner/admin setup
+    // Users collection: short-circuit self-check before isOwner() so new user doc creation never fails on missing get()
     match /users/{userId} {
       allow read: if isSignedIn();
-      allow create: if isOwner() || (isSignedIn() && request.auth.uid == userId);
-      allow update: if isOwner() || (isSignedIn() && request.auth.uid == userId);
+      allow create, update: if (isSignedIn() && request.auth.uid == userId) || isOwner();
       allow delete: if false; // Never hard delete users
     }
 
