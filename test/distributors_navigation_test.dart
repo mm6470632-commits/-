@@ -13,8 +13,9 @@ void main() {
     await authRepo.createDistributorAccount(
       name: 'موزع تجريبي',
       phone: '777111222',
-      email: 'd1@kurotak.app',
+      username: 'd1',
       password: 'password123',
+      ownerId: 'owner_1',
       debtCeiling: 50000,
       defaultGroceryCeiling: 10000,
       permissions: const DistributorPermissions(),

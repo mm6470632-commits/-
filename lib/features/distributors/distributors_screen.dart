@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../../core/models/app_user.dart';
 import '../../core/models/distributor_permissions.dart';
 import '../../core/theme/app_theme.dart';
@@ -6,11 +7,19 @@ import '../auth/auth_repository.dart';
 
 class DistributorsScreen extends StatelessWidget {
   final AuthRepository authRepository;
+  final String ownerId;
+  final String networkId;
 
-  const DistributorsScreen({super.key, required this.authRepository});
+  const DistributorsScreen({
+    super.key,
+    required this.authRepository,
+    this.ownerId = '',
+    this.networkId = '',
+  });
 
   @override
   Widget build(BuildContext context) {
+    final dateFmt = DateFormat('yyyy-MM-dd HH:mm');
     return Scaffold(
       appBar: AppBar(title: const Text('الموزعون والصلاحيات')),
       floatingActionButton: FloatingActionButton.extended(
@@ -21,7 +30,10 @@ class DistributorsScreen extends StatelessWidget {
         label: const Text('إضافة موزع'),
       ),
       body: StreamBuilder<List<AppUser>>(
-        stream: authRepository.watchDistributors(),
+        stream: authRepository.watchDistributors(
+          ownerId: ownerId.isEmpty ? null : ownerId,
+          networkId: networkId.isEmpty ? null : networkId,
+        ),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(
@@ -55,26 +67,53 @@ class DistributorsScreen extends StatelessWidget {
             itemBuilder: (context, index) {
               final d = distributors[index];
               return Card(
+                color: d.isLocked ? const Color(0xFFFFEBEE) : null,
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: d.isFrozen
+                    backgroundColor: d.isLocked || d.isFrozen
                         ? AppTheme.debitRed
                         : AppTheme.primaryBlue,
                     child: Icon(
-                      d.isFrozen ? Icons.ac_unit : Icons.person,
+                      d.isLocked
+                          ? Icons.lock
+                          : (d.isFrozen ? Icons.ac_unit : Icons.person),
                       color: Colors.white,
                     ),
                   ),
                   title: Text(
-                    d.name,
+                    '${d.name} (${d.username})',
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  subtitle: Text(
-                    'الهاتف: ${d.phone} | سقف الدين: ${d.debtCeiling.toStringAsFixed(0)}',
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'الهاتف: ${d.phone} | سقف الدين: ${d.debtCeiling.toStringAsFixed(0)}',
+                      ),
+                      if (d.isLocked)
+                        Text(
+                          'مقفل بعد ${d.failedLoginAttempts} محاولات فاشلة'
+                          '${d.lastFailedAttemptAt != null ? ' • ${dateFmt.format(d.lastFailedAttemptAt!)}' : ''}',
+                          style: const TextStyle(
+                            color: AppTheme.debitRed,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                    ],
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (d.isLocked)
+                        IconButton(
+                          icon: const Icon(
+                            Icons.lock_open,
+                            color: AppTheme.creditGreen,
+                          ),
+                          tooltip: 'إلغاء القفل',
+                          onPressed: () => authRepository.unlockUser(d.uid),
+                        ),
                       Switch(
                         value: !d.isFrozen,
                         activeThumbColor: AppTheme.creditGreen,
@@ -86,7 +125,8 @@ class DistributorsScreen extends StatelessWidget {
                         },
                       ),
                       IconButton(
-                        icon: const Icon(Icons.tune, color: AppTheme.primaryBlue),
+                        icon:
+                            const Icon(Icons.tune, color: AppTheme.primaryBlue),
                         tooltip: 'تعديل الصلاحيات والسقف',
                         onPressed: () => _openPermissionsDialog(context, d),
                       ),
@@ -104,18 +144,19 @@ class DistributorsScreen extends StatelessWidget {
   Future<void> _openCreateDistributorDialog(BuildContext context) async {
     final nameCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
-    final emailCtrl = TextEditingController();
+    final usernameCtrl = TextEditingController();
     final passCtrl = TextEditingController();
     final ceilingCtrl = TextEditingController(text: '50000');
     final groceryCeilingCtrl = TextEditingController(text: '10000');
     var perms = const DistributorPermissions();
     final formKey = GlobalKey<FormState>();
+    String? errorMsg;
 
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          title: const Text('إضافة موزع جديد'),
+          title: const Text('إضافة موزع جديد (بدون بريد)'),
           content: SingleChildScrollView(
             child: Form(
               key: formKey,
@@ -138,19 +179,25 @@ class DistributorsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   TextFormField(
-                    controller: emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration:
-                        const InputDecoration(labelText: 'البريد الإلكتروني'),
-                    validator: (v) => (v == null || !v.contains('@'))
-                        ? 'بريد غير صحيح'
-                        : null,
+                    controller: usernameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'معرف الدخول (مثل: ahmed1)',
+                    ),
+                    validator: (v) {
+                      if (v == null || v.trim().length < 3) {
+                        return '3 أحرف على الأقل';
+                      }
+                      if (v.contains('@') || v.contains(' ')) {
+                        return 'بدون مسافات أو @';
+                      }
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 8),
                   TextFormField(
                     controller: passCtrl,
                     obscureText: true,
-                    decoration: const InputDecoration(labelText: 'كلمة المرور'),
+                    decoration: const InputDecoration(labelText: 'كلمة السر'),
                     validator: (v) =>
                         (v == null || v.length < 6) ? '6 أحرف على الأقل' : null,
                   ),
@@ -168,6 +215,13 @@ class DistributorsScreen extends StatelessWidget {
                     decoration:
                         const InputDecoration(labelText: 'سقف افتراضي للبقالة'),
                   ),
+                  if (errorMsg != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      errorMsg!,
+                      style: const TextStyle(color: AppTheme.debitRed),
+                    ),
+                  ],
                   const Divider(),
                   const Text(
                     'الصلاحيات',
@@ -188,17 +242,23 @@ class DistributorsScreen extends StatelessWidget {
             ElevatedButton(
               onPressed: () async {
                 if (!formKey.currentState!.validate()) return;
-                await authRepository.createDistributorAccount(
-                  name: nameCtrl.text,
-                  phone: phoneCtrl.text,
-                  email: emailCtrl.text,
-                  password: passCtrl.text,
-                  debtCeiling: double.tryParse(ceilingCtrl.text) ?? 0,
-                  defaultGroceryCeiling:
-                      double.tryParse(groceryCeilingCtrl.text) ?? 0,
-                  permissions: perms,
-                );
-                if (ctx.mounted) Navigator.pop(ctx);
+                try {
+                  await authRepository.createDistributorAccount(
+                    name: nameCtrl.text,
+                    phone: phoneCtrl.text,
+                    username: usernameCtrl.text,
+                    password: passCtrl.text,
+                    ownerId: ownerId,
+                    networkId: networkId.isEmpty ? 'default' : networkId,
+                    debtCeiling: double.tryParse(ceilingCtrl.text) ?? 0,
+                    defaultGroceryCeiling:
+                        double.tryParse(groceryCeilingCtrl.text) ?? 0,
+                    permissions: perms,
+                  );
+                  if (ctx.mounted) Navigator.pop(ctx);
+                } catch (e) {
+                  setState(() => errorMsg = e.toString());
+                }
               },
               child: const Text('حفظ'),
             ),

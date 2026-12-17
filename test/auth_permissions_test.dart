@@ -27,13 +27,17 @@ void main() {
       final dist = await repo.createDistributorAccount(
         name: 'أحمد الموزع',
         phone: '777111222',
-        email: 'ahmed@kurotak.app',
+        username: 'ahmed1',
         password: 'secret123',
+        ownerId: 'owner_1',
         debtCeiling: 50000,
         defaultGroceryCeiling: 10000,
         permissions: DistributorPermissions.allEnabled,
       );
       expect(dist.hasPermission((p) => p.canSell), isTrue);
+
+      final signedIn = await repo.signIn('ahmed1', 'secret123');
+      expect(signedIn?.uid, dist.uid);
 
       final frozen = dist.copyWith(isFrozen: true);
       await repo.updateDistributor(frozen);
@@ -43,7 +47,7 @@ void main() {
       expect(frozen.hasPermission((p) => p.canViewReports), isFalse);
 
       expect(
-        () => repo.signIn('ahmed@kurotak.app', 'secret123'),
+        () => repo.signIn('ahmed1', 'secret123'),
         throwsStateError,
       );
     });

@@ -139,15 +139,22 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                       TextFormField(
                         controller: _emailCtrl,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'البريد الإلكتروني',
-                          prefixIcon: Icon(Icons.email),
+                        keyboardType: _isRegisterOwner
+                            ? TextInputType.emailAddress
+                            : TextInputType.text,
+                        decoration: InputDecoration(
+                          labelText: _isRegisterOwner
+                              ? 'البريد الإلكتروني'
+                              : 'البريد (للمالك) أو معرف الدخول (للموزع)',
+                          prefixIcon: const Icon(Icons.person_outline),
                         ),
-                        validator: (v) =>
-                            (v == null || !v.contains('@'))
-                                ? 'أدخل بريداً صحيحاً'
-                                : null,
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return 'مطلوب';
+                          if (_isRegisterOwner && !v.contains('@')) {
+                            return 'أدخل بريداً صحيحاً للمالك';
+                          }
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 12),
                       TextFormField(

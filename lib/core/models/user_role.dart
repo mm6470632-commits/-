@@ -1,4 +1,5 @@
 enum UserRole {
+  admin('admin', 'الأدمن'),
   owner('owner', 'المالك'),
   distributor('distributor', 'الموزع');
 
