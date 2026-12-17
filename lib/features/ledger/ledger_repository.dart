@@ -10,7 +10,7 @@ import '../../core/models/ledger_transaction.dart';
 import '../../core/services/ledger_calculator.dart';
 
 abstract class LedgerRepository {
-  Stream<List<CardDenomination>> watchDenominations();
+  Stream<List<CardDenomination>> watchDenominations({String? networkId});
   Future<void> saveDenomination(CardDenomination denom, AppUser actor);
 
   Stream<List<InventoryMovement>> watchInventoryMovements({
@@ -21,7 +21,10 @@ abstract class LedgerRepository {
     AppUser actor,
   );
 
-  Stream<List<Grocery>> watchGroceries({String? distributorId});
+  Stream<List<Grocery>> watchGroceries({
+    String? distributorId,
+    String? networkId,
+  });
   Future<void> saveGrocery(Grocery grocery, AppUser actor);
 
   Stream<List<LedgerTransaction>> watchTransactions({String? distributorId});
@@ -52,14 +55,14 @@ class FirestoreLedgerRepository implements LedgerRepository {
       : _db = db ?? FirebaseFirestore.instance;
 
   @override
-  Stream<List<CardDenomination>> watchDenominations() {
-    return _db
-        .collection('denominations')
-        .orderBy('faceValue')
-        .snapshots()
-        .map((s) => s.docs
-            .map((d) => CardDenomination.fromMap(d.data()))
-            .toList());
+  Stream<List<CardDenomination>> watchDenominations({String? networkId}) {
+    Query<Map<String, dynamic>> q =
+        _db.collection('denominations').orderBy('faceValue');
+    if (networkId != null && networkId.isNotEmpty) {
+      q = q.where('networkId', isEqualTo: networkId);
+    }
+    return q.snapshots().map((s) =>
+        s.docs.map((d) => CardDenomination.fromMap(d.data())).toList());
   }
 
   @override
@@ -123,10 +126,16 @@ class FirestoreLedgerRepository implements LedgerRepository {
   }
 
   @override
-  Stream<List<Grocery>> watchGroceries({String? distributorId}) {
+  Stream<List<Grocery>> watchGroceries({
+    String? distributorId,
+    String? networkId,
+  }) {
     Query<Map<String, dynamic>> q = _db.collection('groceries').orderBy('name');
     if (distributorId != null) {
       q = q.where('distributorId', isEqualTo: distributorId);
+    }
+    if (networkId != null && networkId.isNotEmpty) {
+      q = q.where('networkId', isEqualTo: networkId);
     }
     return q
         .snapshots()
@@ -294,9 +303,16 @@ class InMemoryLedgerRepository implements LedgerRepository {
   List<AuditLog> get auditLogsSnapshot => List.unmodifiable(_audits);
 
   @override
-  Stream<List<CardDenomination>> watchDenominations() async* {
-    yield _denoms.values.toList();
-    yield* _denomCtrl.stream;
+  Stream<List<CardDenomination>> watchDenominations({String? networkId}) async* {
+    yield _filterDenoms(networkId);
+    yield* _denomCtrl.stream.map((_) => _filterDenoms(networkId));
+  }
+
+  List<CardDenomination> _filterDenoms(String? networkId) {
+    return _denoms.values
+        .where((d) =>
+            networkId == null || networkId.isEmpty || d.networkId == networkId)
+        .toList();
   }
 
   @override
@@ -346,14 +362,20 @@ class InMemoryLedgerRepository implements LedgerRepository {
   }
 
   @override
-  Stream<List<Grocery>> watchGroceries({String? distributorId}) async* {
-    yield _filterGroceries(distributorId);
-    yield* _grocCtrl.stream.map((_) => _filterGroceries(distributorId));
+  Stream<List<Grocery>> watchGroceries({
+    String? distributorId,
+    String? networkId,
+  }) async* {
+    yield _filterGroceries(distributorId, networkId);
+    yield* _grocCtrl.stream
+        .map((_) => _filterGroceries(distributorId, networkId));
   }
 
-  List<Grocery> _filterGroceries(String? distributorId) {
+  List<Grocery> _filterGroceries(String? distributorId, String? networkId) {
     return _groceries.values
-        .where((g) => distributorId == null || g.distributorId == distributorId)
+        .where((g) =>
+            (distributorId == null || g.distributorId == distributorId) &&
+            (networkId == null || networkId.isEmpty || g.networkId == networkId))
         .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
   }

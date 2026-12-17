@@ -1,5 +1,6 @@
 class CardDenomination {
   final String id;
+  final String networkId;
   final String name;
   final double faceValue;
   final double distributorPrice;
@@ -10,6 +11,7 @@ class CardDenomination {
 
   const CardDenomination({
     required this.id,
+    this.networkId = 'default',
     required this.name,
     required this.faceValue,
     required this.distributorPrice,
@@ -23,6 +25,7 @@ class CardDenomination {
 
   Map<String, dynamic> toMap() => {
         'id': id,
+        'networkId': networkId,
         'name': name,
         'faceValue': faceValue,
         'distributorPrice': distributorPrice,
@@ -35,6 +38,7 @@ class CardDenomination {
   factory CardDenomination.fromMap(Map<String, dynamic> map) {
     return CardDenomination(
       id: map['id'] as String? ?? '',
+      networkId: map['networkId'] as String? ?? 'default',
       name: map['name'] as String? ?? '',
       faceValue: (map['faceValue'] as num?)?.toDouble() ?? 0,
       distributorPrice: (map['distributorPrice'] as num?)?.toDouble() ?? 0,
@@ -46,6 +50,7 @@ class CardDenomination {
   }
 
   CardDenomination copyWith({
+    String? networkId,
     String? name,
     double? faceValue,
     double? distributorPrice,
@@ -56,6 +61,7 @@ class CardDenomination {
   }) {
     return CardDenomination(
       id: id,
+      networkId: networkId ?? this.networkId,
       name: name ?? this.name,
       faceValue: faceValue ?? this.faceValue,
       distributorPrice: distributorPrice ?? this.distributorPrice,

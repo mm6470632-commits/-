@@ -1,5 +1,6 @@
 class Grocery {
   final String id;
+  final String networkId;
   final String name;
   final String phone;
   final String whatsappPhone;
@@ -10,6 +11,7 @@ class Grocery {
 
   const Grocery({
     required this.id,
+    this.networkId = 'default',
     required this.name,
     required this.phone,
     String? whatsappPhone,
@@ -21,6 +23,7 @@ class Grocery {
 
   Map<String, dynamic> toMap() => {
         'id': id,
+        'networkId': networkId,
         'name': name,
         'phone': phone,
         'whatsappPhone': whatsappPhone,
@@ -34,6 +37,7 @@ class Grocery {
     final phone = map['phone'] as String? ?? '';
     return Grocery(
       id: map['id'] as String? ?? '',
+      networkId: map['networkId'] as String? ?? 'default',
       name: map['name'] as String? ?? '',
       phone: phone,
       whatsappPhone: map['whatsappPhone'] as String? ?? phone,
@@ -46,6 +50,7 @@ class Grocery {
   }
 
   Grocery copyWith({
+    String? networkId,
     String? name,
     String? phone,
     String? whatsappPhone,
@@ -55,6 +60,7 @@ class Grocery {
   }) {
     return Grocery(
       id: id,
+      networkId: networkId ?? this.networkId,
       name: name ?? this.name,
       phone: phone ?? this.phone,
       whatsappPhone: whatsappPhone ?? this.whatsappPhone,

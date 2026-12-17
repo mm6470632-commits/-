@@ -11,12 +11,14 @@ class InventoryScreen extends StatelessWidget {
   final AppUser currentUser;
   final LedgerRepository ledgerRepo;
   final AuthRepository authRepo;
+  final String networkId;
 
   const InventoryScreen({
     super.key,
     required this.currentUser,
     required this.ledgerRepo,
     required this.authRepo,
+    this.networkId = 'default',
   });
 
   @override
@@ -40,7 +42,7 @@ class InventoryScreen extends StatelessWidget {
         label: const Text('فئة جديدة'),
       ),
       body: StreamBuilder<List<CardDenomination>>(
-        stream: ledgerRepo.watchDenominations(),
+        stream: ledgerRepo.watchDenominations(networkId: networkId),
         builder: (context, snap) {
           final denoms = snap.data ?? [];
           if (denoms.isEmpty) {
@@ -184,6 +186,7 @@ class InventoryScreen extends StatelessWidget {
             onPressed: () async {
               final denom = CardDenomination(
                 id: existing?.id ?? const Uuid().v4(),
+                networkId: existing?.networkId ?? networkId,
                 name: nameCtrl.text.trim(),
                 faceValue: double.tryParse(faceCtrl.text) ?? 0,
                 distributorPrice: double.tryParse(distPriceCtrl.text) ?? 0,

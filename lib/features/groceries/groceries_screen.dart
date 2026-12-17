@@ -14,6 +14,7 @@ import 'grocery_ledger_screen.dart';
 class GroceriesScreen extends StatefulWidget {
   final AppUser currentUser;
   final LedgerRepository ledgerRepo;
+  final String networkId;
   final bool isOffline;
   final OnTransactionSaved? onTxSaved;
   final Future<void> Function(Grocery grocery, List<LedgerTransaction> txs)?
@@ -23,6 +24,7 @@ class GroceriesScreen extends StatefulWidget {
     super.key,
     required this.currentUser,
     required this.ledgerRepo,
+    this.networkId = 'default',
     this.isOffline = false,
     this.onTxSaved,
     this.onExportPdfWhatsApp,
@@ -73,7 +75,10 @@ class _GroceriesScreenState extends State<GroceriesScreen> {
         ],
       ),
       body: StreamBuilder<List<Grocery>>(
-        stream: widget.ledgerRepo.watchGroceries(distributorId: distFilter),
+        stream: widget.ledgerRepo.watchGroceries(
+          distributorId: distFilter,
+          networkId: widget.networkId,
+        ),
         builder: (context, grocSnap) {
           final groceries = (grocSnap.data ?? [])
               .where((g) =>
@@ -353,6 +358,7 @@ class _GroceriesScreenState extends State<GroceriesScreen> {
               if (!formKey.currentState!.validate()) return;
               final grocery = Grocery(
                 id: const Uuid().v4(),
+                networkId: widget.networkId,
                 name: nameCtrl.text.trim(),
                 phone: phoneCtrl.text.trim(),
                 address: addressCtrl.text.trim(),
