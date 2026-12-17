@@ -83,12 +83,11 @@ jobs:
       - name: Annotate build error on failure
         if: failure()
         run: |
-          grep -A 15 "What went wrong" build_apk.log | while IFS= read -r line; do
-            echo "::error::$line"
-          done
-          tail -n 25 build_apk.log | while IFS= read -r line; do
-            echo "::error::$line"
-          done
+          if [ -f build_apk.log ]; then
+            grep -E "Error:|lib/.*\.dart:|FAILURE:|Exception" build_apk.log | head -n 30 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
 
       - name: Upload build log on failure
         if: failure()
