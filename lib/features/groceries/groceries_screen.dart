@@ -37,6 +37,33 @@ class GroceriesScreen extends StatefulWidget {
 class _GroceriesScreenState extends State<GroceriesScreen> {
   String _search = '';
   bool _showSearch = false;
+  late Stream<List<Grocery>> _grocStream;
+  late Stream<List<LedgerTransaction>> _txStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _initStreams();
+  }
+
+  @override
+  void didUpdateWidget(covariant GroceriesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.networkId != widget.networkId ||
+        oldWidget.currentUser.uid != widget.currentUser.uid ||
+        oldWidget.ledgerRepo != widget.ledgerRepo) {
+      _initStreams();
+    }
+  }
+
+  void _initStreams() {
+    final distFilter = widget.currentUser.isOwner ? null : widget.currentUser.uid;
+    _grocStream = widget.ledgerRepo.watchGroceries(
+      distributorId: distFilter,
+      networkId: widget.networkId,
+    );
+    _txStream = widget.ledgerRepo.watchTransactions(distributorId: distFilter);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -75,11 +102,16 @@ class _GroceriesScreenState extends State<GroceriesScreen> {
         ],
       ),
       body: StreamBuilder<List<Grocery>>(
-        stream: widget.ledgerRepo.watchGroceries(
-          distributorId: distFilter,
-          networkId: widget.networkId,
-        ),
+        stream: _grocStream,
         builder: (context, grocSnap) {
+          if (grocSnap.hasError) {
+            return Center(
+              child: Text(
+                'تعذر تحميل البقالات: ${grocSnap.error}',
+                style: const TextStyle(color: AppTheme.debitRed),
+              ),
+            );
+          }
           final groceries = (grocSnap.data ?? [])
               .where((g) =>
                   _search.isEmpty ||
@@ -88,8 +120,7 @@ class _GroceriesScreenState extends State<GroceriesScreen> {
               .toList();
 
           return StreamBuilder<List<LedgerTransaction>>(
-            stream:
-                widget.ledgerRepo.watchTransactions(distributorId: distFilter),
+            stream: _txStream,
             builder: (context, txSnap) {
               final allTxs = txSnap.data ?? [];
               final overall = LedgerCalculator.computeOverallSummary(
@@ -228,43 +259,61 @@ class _GroceriesScreenState extends State<GroceriesScreen> {
                                             ],
                                           ),
                                         ),
-                                        InkWell(
-                                          onTap: () => QuickSaleSheet.show(
-                                            context,
-                                            currentUser: widget.currentUser,
-                                            ledgerRepo: widget.ledgerRepo,
-                                            preselectedGrocery: g,
-                                            isOffline: widget.isOffline,
-                                            onSaved: widget.onTxSaved,
-                                          ),
-                                          child: Column(
-                                            children: [
-                                              const Icon(
-                                                Icons.note_add,
-                                                color: AppTheme.primaryBlue,
-                                                size: 24,
+                                        Material(
+                                          color: Colors.transparent,
+                                          child: InkWell(
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            onTap: () => QuickSaleSheet.show(
+                                              context,
+                                              currentUser: widget.currentUser,
+                                              ledgerRepo: widget.ledgerRepo,
+                                              preselectedGrocery: g,
+                                              isOffline: widget.isOffline,
+                                              onSaved: widget.onTxSaved,
+                                            ),
+                                            child: Container(
+                                              constraints: const BoxConstraints(
+                                                minWidth: 48,
+                                                minHeight: 48,
                                               ),
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 6,
-                                                  vertical: 1,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: AppTheme.primaryBlue,
-                                                  borderRadius:
-                                                      BorderRadius.circular(4),
-                                                ),
-                                                child: Text(
-                                                  '${sum.txCount}',
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.bold,
+                                              padding: const EdgeInsets.all(6),
+                                              child: Column(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  const Icon(
+                                                    Icons.note_add,
+                                                    color: AppTheme.primaryBlue,
+                                                    size: 26,
                                                   ),
-                                                ),
+                                                  const SizedBox(height: 2),
+                                                  Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 1,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color:
+                                                          AppTheme.primaryBlue,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              4),
+                                                    ),
+                                                    child: Text(
+                                                      '${sum.txCount}',
+                                                      style: const TextStyle(
+                                                        color: Colors.white,
+                                                        fontSize: 11,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
-                                            ],
+                                            ),
                                           ),
                                         ),
                                       ],

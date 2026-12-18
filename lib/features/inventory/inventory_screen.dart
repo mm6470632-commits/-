@@ -7,7 +7,7 @@ import '../../core/theme/app_theme.dart';
 import '../auth/auth_repository.dart';
 import '../ledger/ledger_repository.dart';
 
-class InventoryScreen extends StatelessWidget {
+class InventoryScreen extends StatefulWidget {
   final AppUser currentUser;
   final LedgerRepository ledgerRepo;
   final AuthRepository authRepo;
@@ -20,6 +20,32 @@ class InventoryScreen extends StatelessWidget {
     required this.authRepo,
     this.networkId = 'default',
   });
+
+  @override
+  State<InventoryScreen> createState() => _InventoryScreenState();
+}
+
+class _InventoryScreenState extends State<InventoryScreen> {
+  late Stream<List<CardDenomination>> _denomStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _denomStream = widget.ledgerRepo.watchDenominations(
+      networkId: widget.networkId,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant InventoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.networkId != widget.networkId ||
+        oldWidget.ledgerRepo != widget.ledgerRepo) {
+      _denomStream = widget.ledgerRepo.watchDenominations(
+        networkId: widget.networkId,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,8 +68,24 @@ class InventoryScreen extends StatelessWidget {
         label: const Text('فئة جديدة'),
       ),
       body: StreamBuilder<List<CardDenomination>>(
-        stream: ledgerRepo.watchDenominations(networkId: networkId),
+        stream: _denomStream,
         builder: (context, snap) {
+          if (snap.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text(
+                  'تعذر تحميل الفئات: ${snap.error}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppTheme.debitRed),
+                ),
+              ),
+            );
+          }
+          if (snap.connectionState == ConnectionState.waiting &&
+              !snap.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
           final denoms = snap.data ?? [];
           if (denoms.isEmpty) {
             return const Center(
@@ -186,7 +228,7 @@ class InventoryScreen extends StatelessWidget {
             onPressed: () async {
               final denom = CardDenomination(
                 id: existing?.id ?? const Uuid().v4(),
-                networkId: existing?.networkId ?? networkId,
+                networkId: existing?.networkId ?? widget.networkId,
                 name: nameCtrl.text.trim(),
                 faceValue: double.tryParse(faceCtrl.text) ?? 0,
                 distributorPrice: double.tryParse(distPriceCtrl.text) ?? 0,
@@ -194,7 +236,7 @@ class InventoryScreen extends StatelessWidget {
                 ownerStock: int.tryParse(stockCtrl.text) ?? 0,
                 lowStockThreshold: int.tryParse(thresholdCtrl.text) ?? 20,
               );
-              await ledgerRepo.saveDenomination(denom, currentUser);
+              await widget.ledgerRepo.saveDenomination(denom, widget.currentUser);
               if (ctx.mounted) Navigator.pop(ctx);
             },
             child: const Text('حفظ'),
@@ -205,8 +247,15 @@ class InventoryScreen extends StatelessWidget {
   }
 
   Future<void> _openMovementDialog(BuildContext context) async {
-    final denoms = await ledgerRepo.watchDenominations().first;
-    final dists = await authRepo.watchDistributors().first;
+    final denoms = await widget.ledgerRepo
+        .watchDenominations(networkId: widget.networkId)
+        .first;
+    final dists = await widget.authRepo
+        .watchDistributors(
+          ownerId: widget.currentUser.uid,
+          networkId: widget.networkId,
+        )
+        .first;
     if (!context.mounted) return;
     if (denoms.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -308,10 +357,13 @@ class InventoryScreen extends StatelessWidget {
                   quantity: qty,
                   unitPrice: selectedDenom.distributorPrice,
                   note: noteCtrl.text.trim(),
-                  actorId: currentUser.uid,
+                  actorId: widget.currentUser.uid,
                   deviceTimestamp: DateTime.now(),
                 );
-                await ledgerRepo.recordInventoryMovement(mov, currentUser);
+                await widget.ledgerRepo.recordInventoryMovement(
+                  mov,
+                  widget.currentUser,
+                );
                 if (ctx.mounted) Navigator.pop(ctx);
               },
               child: const Text('تنفيذ'),

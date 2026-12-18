@@ -71,17 +71,28 @@ class _QuickSaleSheetState extends State<QuickSaleSheet> {
   PaymentMethod _paymentMethod = PaymentMethod.credit;
   bool _saving = false;
   String? _error;
+  late final Stream<List<Grocery>> _grocStream;
+  late final Stream<List<CardDenomination>> _denomStream;
+  late final Stream<List<LedgerTransaction>> _txStream;
 
   @override
   void initState() {
     super.initState();
     _selectedGrocery = widget.preselectedGrocery;
+    final distId = widget.currentUser.isOwner ? null : widget.currentUser.uid;
+    _grocStream = widget.ledgerRepo.watchGroceries(
+      distributorId: distId,
+      networkId: widget.currentUser.isOwner ? null : widget.currentUser.networkId,
+    );
+    _denomStream = widget.ledgerRepo.watchDenominations(
+      networkId: widget.currentUser.isOwner ? null : widget.currentUser.networkId,
+    );
+    _txStream = widget.ledgerRepo.watchTransactions(distributorId: distId);
   }
 
   @override
   Widget build(BuildContext context) {
     final fmt = NumberFormat('#,##0.##', 'en');
-    final distId = widget.currentUser.isOwner ? null : widget.currentUser.uid;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -91,14 +102,14 @@ class _QuickSaleSheetState extends State<QuickSaleSheet> {
         top: 14,
       ),
       child: StreamBuilder<List<Grocery>>(
-        stream: widget.ledgerRepo.watchGroceries(distributorId: distId),
+        stream: _grocStream,
         builder: (context, grocSnap) {
           final groceries = grocSnap.data ?? [];
           if (_selectedGrocery == null && groceries.isNotEmpty) {
             _selectedGrocery = groceries.first;
           }
           return StreamBuilder<List<CardDenomination>>(
-            stream: widget.ledgerRepo.watchDenominations(),
+            stream: _denomStream,
             builder: (context, denomSnap) {
               final denoms = (denomSnap.data ?? [])
                   .where((d) => d.isActive)
@@ -109,9 +120,7 @@ class _QuickSaleSheetState extends State<QuickSaleSheet> {
               );
 
               return StreamBuilder<List<LedgerTransaction>>(
-                stream: widget.ledgerRepo.watchTransactions(
-                  distributorId: distId,
-                ),
+                stream: _txStream,
                 builder: (context, txSnap) {
                   final allTxs = txSnap.data ?? [];
                   final prevBalance = _selectedGrocery == null

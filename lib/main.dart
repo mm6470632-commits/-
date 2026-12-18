@@ -90,6 +90,7 @@ class _KurotakAppState extends State<KurotakApp> {
   bool _autoSmsEnabled = true;
   bool _useWhatsAppApi = false;
   bool _deviceActivated = false;
+  String? _boundOwnerId;
 
   @override
   void initState() {
@@ -244,8 +245,9 @@ class _KurotakAppState extends State<KurotakApp> {
             );
           }
 
-          // Bind owner license if newly registered on activated device
-          if (user.isOwner) {
+          // Bind owner license once per session if newly registered on activated device
+          if (user.isOwner && _boundOwnerId != user.uid) {
+            _boundOwnerId = user.uid;
             _licenseRepo.bindLicenseToOwner(
               deviceId: widget.deviceId,
               ownerId: user.uid,
@@ -360,7 +362,7 @@ class _AdminShellState extends State<_AdminShell> {
     ];
 
     return Scaffold(
-      body: pages[_tab],
+      body: IndexedStack(index: _tab, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
@@ -629,7 +631,12 @@ class _MainShellState extends State<_MainShell> {
               onChanged: (id) => setState(() => _selectedNetworkId = id),
               onAddNetwork: _addNetworkDialog,
             ),
-            Expanded(child: pages[_tab.clamp(0, pages.length - 1)]),
+            Expanded(
+              child: IndexedStack(
+                index: _tab.clamp(0, pages.length - 1),
+                children: pages,
+              ),
+            ),
           ],
         ),
         bottomNavigationBar: NavigationBar(
@@ -685,11 +692,16 @@ class _MainShellState extends State<_MainShell> {
       body: Column(
         children: [
           _OfflineBanner(syncService: widget.syncService),
-          Expanded(child: distPages[_tab.clamp(0, distPages.length - 1)]),
+          Expanded(
+            child: IndexedStack(
+              index: _tab.clamp(0, distPages.length - 1),
+              children: distPages,
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab.clamp(0, distPages.length - 1),
+        selectedIndex: (_tab + 2).clamp(2, 5),
         onDestinationSelected: (i) async {
           if (i == 0) {
             await QuickSaleSheet.show(

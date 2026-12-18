@@ -5,7 +5,7 @@ import '../../core/models/distributor_permissions.dart';
 import '../../core/theme/app_theme.dart';
 import '../auth/auth_repository.dart';
 
-class DistributorsScreen extends StatelessWidget {
+class DistributorsScreen extends StatefulWidget {
   final AuthRepository authRepository;
   final String ownerId;
   final String networkId;
@@ -16,6 +16,36 @@ class DistributorsScreen extends StatelessWidget {
     this.ownerId = '',
     this.networkId = '',
   });
+
+  @override
+  State<DistributorsScreen> createState() => _DistributorsScreenState();
+}
+
+class _DistributorsScreenState extends State<DistributorsScreen> {
+  late Stream<List<AppUser>> _distStream;
+
+  @override
+  void initState() {
+    super.initState();
+    _initStream();
+  }
+
+  @override
+  void didUpdateWidget(covariant DistributorsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.ownerId != widget.ownerId ||
+        oldWidget.networkId != widget.networkId ||
+        oldWidget.authRepository != widget.authRepository) {
+      _initStream();
+    }
+  }
+
+  void _initStream() {
+    _distStream = widget.authRepository.watchDistributors(
+      ownerId: widget.ownerId.isEmpty ? null : widget.ownerId,
+      networkId: widget.networkId.isEmpty ? null : widget.networkId,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,10 +60,7 @@ class DistributorsScreen extends StatelessWidget {
         label: const Text('إضافة موزع'),
       ),
       body: StreamBuilder<List<AppUser>>(
-        stream: authRepository.watchDistributors(
-          ownerId: ownerId.isEmpty ? null : ownerId,
-          networkId: networkId.isEmpty ? null : networkId,
-        ),
+        stream: _distStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(
@@ -112,14 +139,15 @@ class DistributorsScreen extends StatelessWidget {
                             color: AppTheme.creditGreen,
                           ),
                           tooltip: 'إلغاء القفل',
-                          onPressed: () => authRepository.unlockUser(d.uid),
+                          onPressed: () =>
+                              widget.authRepository.unlockUser(d.uid),
                         ),
                       Switch(
                         value: !d.isFrozen,
                         activeThumbColor: AppTheme.creditGreen,
                         inactiveThumbColor: AppTheme.debitRed,
                         onChanged: (active) async {
-                          await authRepository.updateDistributor(
+                          await widget.authRepository.updateDistributor(
                             d.copyWith(isFrozen: !active),
                           );
                         },
@@ -243,13 +271,14 @@ class DistributorsScreen extends StatelessWidget {
               onPressed: () async {
                 if (!formKey.currentState!.validate()) return;
                 try {
-                  await authRepository.createDistributorAccount(
+                  await widget.authRepository.createDistributorAccount(
                     name: nameCtrl.text,
                     phone: phoneCtrl.text,
                     username: usernameCtrl.text,
                     password: passCtrl.text,
-                    ownerId: ownerId,
-                    networkId: networkId.isEmpty ? 'default' : networkId,
+                    ownerId: widget.ownerId,
+                    networkId:
+                        widget.networkId.isEmpty ? 'default' : widget.networkId,
                     debtCeiling: double.tryParse(ceilingCtrl.text) ?? 0,
                     defaultGroceryCeiling:
                         double.tryParse(groceryCeilingCtrl.text) ?? 0,
@@ -325,7 +354,7 @@ class DistributorsScreen extends StatelessWidget {
             ),
             ElevatedButton(
               onPressed: () async {
-                await authRepository.updateDistributor(
+                await widget.authRepository.updateDistributor(
                   distributor.copyWith(
                     isFrozen: isFrozen,
                     debtCeiling: double.tryParse(ceilingCtrl.text) ??

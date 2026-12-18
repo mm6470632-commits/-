@@ -56,13 +56,16 @@ class FirestoreLedgerRepository implements LedgerRepository {
 
   @override
   Stream<List<CardDenomination>> watchDenominations({String? networkId}) {
-    Query<Map<String, dynamic>> q =
-        _db.collection('denominations').orderBy('faceValue');
+    Query<Map<String, dynamic>> q = _db.collection('denominations');
     if (networkId != null && networkId.isNotEmpty) {
       q = q.where('networkId', isEqualTo: networkId);
     }
-    return q.snapshots().map((s) =>
-        s.docs.map((d) => CardDenomination.fromMap(d.data())).toList());
+    return q.snapshots().map((s) {
+      final list =
+          s.docs.map((d) => CardDenomination.fromMap(d.data())).toList();
+      list.sort((a, b) => a.faceValue.compareTo(b.faceValue));
+      return list;
+    });
   }
 
   @override
@@ -81,14 +84,16 @@ class FirestoreLedgerRepository implements LedgerRepository {
   Stream<List<InventoryMovement>> watchInventoryMovements({
     String? distributorId,
   }) {
-    Query<Map<String, dynamic>> q = _db
-        .collection('inventory_movements')
-        .orderBy('deviceTimestamp', descending: true);
+    Query<Map<String, dynamic>> q = _db.collection('inventory_movements');
     if (distributorId != null) {
       q = q.where('distributorId', isEqualTo: distributorId);
     }
-    return q.snapshots().map((s) =>
-        s.docs.map((d) => InventoryMovement.fromMap(d.data())).toList());
+    return q.snapshots().map((s) {
+      final list =
+          s.docs.map((d) => InventoryMovement.fromMap(d.data())).toList();
+      list.sort((a, b) => b.deviceTimestamp.compareTo(a.deviceTimestamp));
+      return list;
+    });
   }
 
   @override
@@ -130,16 +135,18 @@ class FirestoreLedgerRepository implements LedgerRepository {
     String? distributorId,
     String? networkId,
   }) {
-    Query<Map<String, dynamic>> q = _db.collection('groceries').orderBy('name');
+    Query<Map<String, dynamic>> q = _db.collection('groceries');
     if (distributorId != null) {
       q = q.where('distributorId', isEqualTo: distributorId);
     }
     if (networkId != null && networkId.isNotEmpty) {
       q = q.where('networkId', isEqualTo: networkId);
     }
-    return q
-        .snapshots()
-        .map((s) => s.docs.map((d) => Grocery.fromMap(d.data())).toList());
+    return q.snapshots().map((s) {
+      final list = s.docs.map((d) => Grocery.fromMap(d.data())).toList();
+      list.sort((a, b) => a.name.compareTo(b.name));
+      return list;
+    });
   }
 
   @override
@@ -155,14 +162,16 @@ class FirestoreLedgerRepository implements LedgerRepository {
 
   @override
   Stream<List<LedgerTransaction>> watchTransactions({String? distributorId}) {
-    Query<Map<String, dynamic>> q = _db
-        .collection('transactions')
-        .orderBy('deviceTimestamp', descending: true);
+    Query<Map<String, dynamic>> q = _db.collection('transactions');
     if (distributorId != null) {
       q = q.where('distributorId', isEqualTo: distributorId);
     }
-    return q.snapshots().map((s) =>
-        s.docs.map((d) => LedgerTransaction.fromMap(d.data())).toList());
+    return q.snapshots().map((s) {
+      final list =
+          s.docs.map((d) => LedgerTransaction.fromMap(d.data())).toList();
+      list.sort((a, b) => b.deviceTimestamp.compareTo(a.deviceTimestamp));
+      return list;
+    });
   }
 
   @override
